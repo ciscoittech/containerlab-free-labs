@@ -20,8 +20,21 @@ topology:
       image: alpine:3.22
       exec:
         - ip addr add 10.0.1.11/24 dev eth1
-        - ip route add 10.0.2.0/24 via 10.0.4.1 # on eth4
-        - ip route add 10.0.3.0/24 via 10.0.4.1 # on eth4
+        - ip route add 10.0.2.0/24 via 10.0.1.1
+        - ip route add 10.0.3.0/24 via 10.0.1.1
+
+    # 3-port L2 switch(forwards traffic within a single local network using MAC addresses)
+    # for LAN 1 (10.0.1.0/24): a Linux bridge, no IPs.
+    # host1, host1A and router:eth1 all plug into it and share one broadcast domain.
+    sw1:
+      kind: linux
+      image: alpine:3.22
+      exec:
+        - ip link add name br0 type bridge # creates a Linux bridge br0
+        - ip link set dev eth1 master br0 # connects its eth1 to it
+        - ip link set dev eth2 master br0 # connects its eth2 to it
+        - ip link set dev eth3 master br0 # connects its eth3 to it
+        - ip link set dev br0 up # brings it up
 
     host2:
       kind: linux
@@ -38,7 +51,6 @@ topology:
         - ip addr add 10.0.1.1/24 dev eth1
         - ip addr add 10.0.2.1/24 dev eth2
         - ip addr add 10.0.3.1/24 dev eth3
-        - ip addr add 10.0.4.1/24 dev eth4
         - sysctl -w net.ipv4.ip_forward=1
 
     host3:
@@ -50,7 +62,10 @@ topology:
         - ip route add 10.0.2.0/24 via 10.0.3.1
 
   links:
-    - endpoints: ["host1:eth1", "router:eth1"]
+    # LAN 1 (10.0.1.0/24) - everything goes through sw1
+    - endpoints: ["host1:eth1", "sw1:eth1"]
+    - endpoints: ["host1A:eth1", "sw1:eth2"]
+    - endpoints: ["router:eth1", "sw1:eth3"]
+    # LAN 2 and LAN 3 - direct point-to-point links
     - endpoints: ["host2:eth1", "router:eth2"]
     - endpoints: ["host3:eth1", "router:eth3"]
-    - endpoints: ["host1A:eth1", "router:eth4"]

@@ -6,7 +6,7 @@
 # assertion below fails on a missing container and the output looks like a
 # routing bug rather than a deploy failure.
 MISSING=""
-for n in host1 host2 host3 router; do
+for n in host1 host1A host2 host3 router sw1; do
     docker inspect "clab-netns-basics-$n" >/dev/null 2>&1 || MISSING="$MISSING clab-netns-basics-$n"
 done
 if [ -n "$MISSING" ]; then
@@ -79,6 +79,28 @@ if docker exec clab-netns-basics-host1 ping -c 2 10.0.2.20 >/dev/null 2>&1; then
     ((PASSED++))
 else
     echo "  ✗ FAILED - host1 cannot ping host2 (check routing)"
+    ((FAILED++))
+fi
+echo ""
+
+# Test 6: host1A and host1 share LAN 1 through sw1 (pure L2, no router hop)
+echo "Test 6: host1A -> host1 connectivity (same LAN via sw1)..."
+if docker exec clab-netns-basics-host1A ping -c 2 10.0.1.10 >/dev/null 2>&1; then
+    echo "  ✓ PASSED - host1A can ping host1 (10.0.1.10) via sw1"
+    ((PASSED++))
+else
+    echo "  ✗ FAILED - host1A cannot ping host1 (check sw1 bridge)"
+    ((FAILED++))
+fi
+echo ""
+
+# Test 7: host1A reaches another subnet through the router
+echo "Test 7: host1A -> host3 connectivity (via sw1 + router)..."
+if docker exec clab-netns-basics-host1A ping -c 2 10.0.3.30 >/dev/null 2>&1; then
+    echo "  ✓ PASSED - host1A can ping host3 (10.0.3.30) via router"
+    ((PASSED++))
+else
+    echo "  ✗ FAILED - host1A cannot ping host3 (check routing)"
     ((FAILED++))
 fi
 echo ""
