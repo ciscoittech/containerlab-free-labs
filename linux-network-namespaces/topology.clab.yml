@@ -26,6 +26,19 @@ topology:
     # 3-port L2 switch(forwards traffic within a single local network using MAC addresses)
     # for LAN 1 (10.0.1.0/24): a Linux bridge, no IPs.
     # host1, host1A and router:eth1 all plug into it and share one broadcast domain.
+    #
+    #   host1 (10.0.1.10)    host1A (10.0.1.11)    router (10.0.1.1)
+    #       eth1                 eth1                  eth1
+    #        |                    |                     |
+    #  +-----|--------------------|---------------------|-----+
+    #  |    eth1                 eth2                  eth3   |
+    #  |     |                    |                     |     |
+    #  |     +--------------------+---------------------+     |
+    #  |                          |                           |
+    #  |                    br0 (no IP)                       |
+    #  |                                                 sw1  |
+    #  +------------------------------------------------------+
+    #
     sw1:
       kind: linux
       image: alpine:3.22
