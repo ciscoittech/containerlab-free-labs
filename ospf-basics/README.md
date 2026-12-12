@@ -54,6 +54,24 @@ Once inside the devcontainer:
 
 ### Option 2: Local Deployment
 
+**Prerequisites**: Docker and [containerlab](https://containerlab.dev/install/) installed.
+
+**Step 1 — Build the `frr-ssh` image (one-time).** The topology uses `image: frr-ssh:latest`, a
+local image that isn't on any registry, so `containerlab deploy` fails until you build it. Run
+from the repository root:
+
+```bash
+./build-frr-ssh.sh
+
+# Confirm it exists
+docker image ls frr-ssh
+```
+
+The image is built on the multi-arch `quay.io/frrouting/frr:10.4.4`, so it runs natively on
+x86_64 and Apple Silicon. You only need to rebuild if `build-frr-ssh.sh` changes.
+
+**Step 2 — Deploy the lab:**
+
 ```bash
 cd ospf-basics
 sudo containerlab deploy -t topology.clab.yml
@@ -71,6 +89,7 @@ sudo containerlab destroy -t topology.clab.yml
 ## Accessing Lab Devices
 
 ✨ **NEW**: This lab now uses custom FRR SSH image for direct SSH access to routers!
+(Build it first with `./build-frr-ssh.sh` — see [Local Deployment](#option-2-local-deployment).)
 
 ### SSH Access to Routers (Recommended)
 
@@ -82,18 +101,22 @@ Each router has SSH enabled on a unique host port:
 | **r2** | 2222 | `ssh -p 2222 admin@localhost` |
 | **r3** | 2223 | `ssh -p 2223 admin@localhost` |
 
-**Credentials**:
-- Username: `admin`
-- Password: `cisco`
+**Credentials** (password `cisco` for both):
+- `admin` — lands directly in the router CLI (vtysh), no need to type `vtysh`
+- `labshell` — plain bash shell, for `scp`, VS Code Remote-SSH, or Linux-level work
 
 **Example - SSH to r1**:
 ```bash
 ssh -p 2221 admin@localhost
 # Password: cisco
 
-admin@r1$ vtysh
 r1# show ip ospf neighbor
 r1# show ip route
+```
+
+**Run a single command over SSH**:
+```bash
+ssh -p 2221 admin@localhost "show ip ospf neighbor"
 ```
 
 ### Alternative: Docker Exec Access
@@ -117,11 +140,13 @@ docker exec -it clab-ospf-basics-r1 bash
 
 | Task | Command (via SSH) |
 |------|-------------------|
-| Check OSPF neighbors | `vtysh -c "show ip ospf neighbor"` |
-| View OSPF routes | `vtysh -c "show ip route ospf"` |
-| Check OSPF database | `vtysh -c "show ip ospf database"` |
-| View routing table | `vtysh -c "show ip route"` |
-| Show configuration | `vtysh -c "show run"` |
+| Check OSPF neighbors | `ssh -p 2221 admin@localhost "show ip ospf neighbor"` |
+| View OSPF routes | `ssh -p 2221 admin@localhost "show ip route ospf"` |
+| Check OSPF database | `ssh -p 2221 admin@localhost "show ip ospf database"` |
+| View routing table | `ssh -p 2221 admin@localhost "show ip route"` |
+| Show configuration | `ssh -p 2221 admin@localhost "show run"` |
+
+Swap the port (2222, 2223) to target r2 or r3.
 
 ## Lab Exercises
 
@@ -248,6 +273,12 @@ Tests verify:
 
 ## Common Issues
 
+### Deploy fails: `frr-ssh:latest` image not found
+
+**Cause**: The custom image hasn't been built on this machine. It is local-only and can't be pulled.
+
+**Fix**: From the repository root run `./build-frr-ssh.sh`, then redeploy.
+
 ### OSPF neighbors stuck in Init/2-Way
 
 **Possible causes**:
@@ -289,13 +320,13 @@ Stuck on this lab? [Damira AI](https://damiraai.com) can help. Try these prompts
 
 Practice diagnosing and fixing real issues:
 
-### Exercise 1: Remove Network Statement
+### Exercise 1: Passive Interface
 
-**Break it:** `docker exec -it clab-ospf-basics-r2 vtysh -c "conf t" -c "router ospf" -c "no network 10.0.12.0/24 area 0"`
+**Break it:** `docker exec -it clab-ospf-basics-r2 vtysh -c "conf t" -c "router ospf" -c "passive-interface eth1"`
 
-**Symptom:** r1 loses its OSPF adjacency with r2; the neighbor disappears from `show ip ospf neighbor`
+**Symptom:** r1 loses its OSPF adjacency with r2 (r2 stops sending hellos on 10.0.1.0/24); the neighbor disappears from `show ip ospf neighbor` once the dead interval expires
 
-**Fix it:** Diagnose why r1 no longer sees r2 and restore the adjacency
+**Fix it:** Diagnose why r1 no longer sees r2 (hint: `show ip ospf interface eth1` on r2) and restore the adjacency
 
 **Verify:** `docker exec clab-ospf-basics-r1 vtysh -c "show ip ospf neighbor"` shows r2 in Full state
 
